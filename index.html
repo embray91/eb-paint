@@ -69,6 +69,27 @@ input[type=range]{width:100%}
 .prow input[type=color]{width:34px;height:30px;padding:0;border:1px solid var(--line);border-radius:6px;background:none}
 .prow input[type=text]{padding:5px 7px}
 .prow button{background:none;border:0;font-size:18px;color:var(--soft);cursor:pointer}
+.prow .mixin{grid-column:2 / span 3;font-size:13px;padding:5px 7px;margin-top:-2px;color:var(--soft)}
+.prow.has-mix{margin-bottom:12px}
+.mix{font-size:13px;line-height:1.4;margin:6px 0 0;padding:7px 9px;background:#f1ebe2;border-radius:8px}
+.mix b{color:var(--ink)}
+.key-row .rec{display:block;font-size:12px;color:var(--soft)}
+/* camera check */
+.camwrap{position:relative;background:#111;border-radius:12px;overflow:hidden;aspect-ratio:3/4;max-height:70vh;margin:0 auto}
+@media (max-width:900px){.camwrap{max-height:48vh}}
+@media (max-width:480px){header.top h1{font-size:15px} header.top button{padding:5px 8px;font-size:13px}}
+.camwrap video{width:100%;height:100%;object-fit:cover;display:block}
+.camwrap .box{position:absolute;border:3px solid #fff;border-radius:10px;box-shadow:0 0 0 2px rgba(0,0,0,.55)}
+.camwrap .box span{position:absolute;left:50%;transform:translateX(-50%);top:-26px;background:rgba(0,0,0,.65);color:#fff;font-size:12px;font-weight:600;padding:2px 7px;border-radius:6px;white-space:nowrap}
+#boxRef{left:8%;top:36%;width:26%;height:28%}
+#boxPaint{left:58%;top:36%;width:34%;height:28%;border-color:#ffd23f}
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+.cmp div{border-radius:10px;height:74px;display:flex;align-items:flex-end;padding:6px 8px;font-size:12px;font-weight:600;border:1px solid rgba(0,0,0,.2)}
+.verdict{font-size:20px;font-weight:700;margin:4px 0 6px}
+.steps{margin:6px 0 0;padding-left:20px;font-size:15px}
+.steps li{margin-bottom:4px}
+.meter{height:10px;border-radius:5px;background:#e4ddd2;overflow:hidden;margin:6px 0 2px}
+.meter i{display:block;height:100%;background:var(--ink)}
 #sheetImg{width:100%;max-width:820px;display:block;margin:0 auto;border:1px solid var(--line);background:#fff}
 .busy{position:fixed;inset:0;background:rgba(43,38,34,.55);display:flex;align-items:center;justify-content:center;z-index:20;color:#fff;font-size:17px;font-weight:600}
 .busy[hidden]{display:none}
@@ -83,6 +104,7 @@ input[type=range]{width:100%}
 <header class="top">
   <button id="homeBtn" type="button" hidden>‹ Pictures</button>
   <h1 id="title">Paint by Number Studio</h1>
+  <button id="checkBtn" type="button">Check color</button>
   <button id="palBtn" type="button">Palette</button>
 </header>
 <main>
@@ -180,6 +202,8 @@ input[type=range]{width:100%}
         <p class="empty" id="selNone">Tap a section on the picture.</p>
         <div id="selBox" hidden>
           <div class="row"><span class="sw" id="selSw"></span><div style="flex:1"><b id="selName"></b><div class="small" id="selOrig"></div></div></div>
+          <p class="mix" id="selMix" hidden></p>
+          <div class="row" style="margin-top:8px"><button class="btn ghost" id="selCamBtn" type="button">Check my mix with the camera</button></div>
           <label class="fld" for="codeIn">Color code</label>
           <input type="text" id="codeIn" list="codeList" autocomplete="off" autocapitalize="characters" style="width:120px">
           <p class="small" id="codeMsg"></p>
@@ -226,13 +250,55 @@ input[type=range]{width:100%}
   <img id="sheetImg" alt="Numbered paint-by-number sheet with color key">
 </section>
 
+<!-- COLOR CHECK -->
+<section id="vCheck" class="view" hidden>
+  <div class="split">
+    <div>
+      <div class="card">
+        <h2>Target color</h2>
+        <div class="row"><input type="text" id="tgtIn" list="codeList" autocomplete="off" autocapitalize="characters" placeholder="Code, e.g. 5W" style="width:120px"><span class="sw" id="tgtSw"></span><b id="tgtName" style="flex:1"></b></div>
+        <p class="mix" id="tgtMix" hidden></p>
+      </div>
+      <div class="camwrap" id="camWrap">
+        <video id="camVid" playsinline muted autoplay></video>
+        <div class="box" id="boxRef"><span>White paper</span></div>
+        <div class="box" id="boxPaint"><span>Your paint</span></div>
+      </div>
+      <div class="row" style="margin-top:10px;justify-content:center">
+        <button class="btn" id="camStartBtn" type="button">Start camera</button>
+        <button class="btn ghost" id="camHoldBtn" type="button" disabled>Hold reading</button>
+        <button class="btn ghost" id="camStopBtn" type="button" disabled>Stop camera</button>
+      </div>
+      <p class="msg" id="camMsg" style="text-align:center"></p>
+    </div>
+    <aside>
+      <div class="card">
+        <h2>Your mix</h2>
+        <div class="cmp"><div id="cmpT">Target</div><div id="cmpM">Your mix</div></div>
+        <div class="verdict" id="chkVerdict">Start the camera to check a mix.</div>
+        <div class="meter" aria-hidden="true"><i id="chkMeter" style="width:0"></i></div>
+        <p class="small" id="chkDiff"></p>
+        <ol class="steps" id="chkSteps"></ol>
+      </div>
+      <div class="card small">
+        <h2>How to use it</h2>
+        <p style="margin:0 0 6px">Put a dab of your mix on plain white paper. Hold the phone 6–10 inches away so the <b>white paper</b> fills the left box and the <b>paint</b> fills the yellow box.</p>
+        <p style="margin:0 0 6px">The white paper lets the app cancel out your lighting, so use the same paper every time and avoid shadows and shiny glare.</p>
+        <p style="margin:0">Add paint a little at a time and check again. Acrylic usually dries a bit darker, so check a dry dab before you mix a whole jar.</p>
+      </div>
+    </aside>
+  </div>
+</section>
+
 <!-- PALETTE -->
 <section id="vPal" class="view" hidden>
   <div class="card">
     <h2>Your palette</h2>
     <p class="small" style="margin-top:0">Codes are what appear on sheets. Untick “Auto” to keep a color out of automatic coloring; you can still pick it by hand. Click a swatch to adjust its color to match your real paint.</p>
-    <label style="display:flex;gap:8px;align-items:center;margin:6px 0 12px"><input type="checkbox" id="varIn"> Include mixes: <b>W</b> = 2 parts color : 1 white, <b>B</b> = 4 parts color : 1 black</label>
-    <div class="prow small"><span></span><span>Code</span><span>Name</span><span>Auto</span><span></span></div>
+    <label style="display:flex;gap:8px;align-items:center;margin:6px 0 4px"><input type="checkbox" id="varIn"> Include white and black mixes of every color</label>
+    <p class="small" style="margin:0 0 4px 26px"><b>W</b> = 2 color : 1 white · <b>WW</b> = 1 : 1 · <b>WWW</b> = 1 color : 3 white · <b>B</b> = 4 color : 1 black · <b>BB</b> = 2 color : 1 black</p>
+    <label style="display:flex;gap:8px;align-items:center;margin:0 0 12px 26px"><input type="checkbox" id="ladAutoIn"> Let automatic coloring use WW, WWW and BB too (off keeps pictures to fewer colors)</label>
+    <div class="prow small"><span></span><span>Code</span><span>Name / how to mix</span><span>Auto</span><span></span></div>
     <div id="palRows"></div>
     <div class="row" style="margin-top:10px">
       <button class="btn ghost" id="addJarBtn" type="button">＋ Add color</button>
@@ -248,11 +314,11 @@ input[type=range]{width:100%}
 
 <script>
 'use strict';
-const DEFAULT_PAL = {"jars": [{"code": "1", "name": "Pure White", "rgb": [244, 243, 238], "on": true, "group": "Jars"}, {"code": "2", "name": "Warm Cream", "rgb": [226, 216, 196], "on": true, "group": "Jars"}, {"code": "3", "name": "Cool White Shadow", "rgb": [200, 198, 192], "on": true, "group": "Jars"}, {"code": "4", "name": "Golden Tan", "rgb": [214, 170, 90], "on": true, "group": "Jars"}, {"code": "5", "name": "Caramel", "rgb": [176, 128, 80], "on": true, "group": "Jars"}, {"code": "6", "name": "Ginger Orange", "rgb": [205, 110, 50], "on": true, "group": "Jars"}, {"code": "7", "name": "Warm Brown", "rgb": [107, 58, 34], "on": true, "group": "Jars"}, {"code": "8", "name": "Chocolate", "rgb": [74, 51, 34], "on": true, "group": "Jars"}, {"code": "9", "name": "Taupe", "rgb": [139, 129, 115], "on": true, "group": "Jars"}, {"code": "10", "name": "Blue-Fawn Grey", "rgb": [130, 136, 144], "on": true, "group": "Jars"}, {"code": "11", "name": "Mid Grey", "rgb": [110, 110, 112], "on": true, "group": "Jars"}, {"code": "12", "name": "Warm Black", "rgb": [34, 30, 28], "on": true, "group": "Jars"}, {"code": "13", "name": "Cool Black", "rgb": [25, 27, 34], "on": true, "group": "Jars"}, {"code": "14", "name": "Nose/Tongue Pink", "rgb": [222, 140, 150], "on": true, "group": "Jars"}, {"code": "15", "name": "Amber Eye", "rgb": [120, 74, 40], "on": true, "group": "Jars"}, {"code": "16", "name": "Green Eye (olive)", "rgb": [120, 128, 70], "on": true, "group": "Jars"}, {"code": "17", "name": "Charcoal", "rgb": [70, 65, 62], "on": true, "group": "Jars"}, {"code": "18", "name": "Dark Liver", "rgb": [61, 44, 31], "on": true, "group": "Jars"}, {"code": "19", "name": "Dark Grey", "rgb": [85, 83, 84], "on": true, "group": "Jars"}, {"code": "20", "name": "Light Taupe", "rgb": [168, 160, 147], "on": true, "group": "Jars"}, {"code": "21", "name": "Pale Gold", "rgb": [224, 192, 126], "on": true, "group": "Jars"}, {"code": "22", "name": "Deep Caramel", "rgb": [125, 95, 63], "on": true, "group": "Jars"}, {"code": "MB", "name": "Mars Black", "rgb": [28, 28, 30], "on": false, "group": "Bottle"}, {"code": "PG", "name": "Payne's Gray", "rgb": [55, 62, 74], "on": false, "group": "Bottle"}, {"code": "UB", "name": "Ultramarine Blue", "rgb": [40, 50, 120], "on": false, "group": "Bottle"}, {"code": "PB", "name": "Phthalo Blue", "rgb": [15, 40, 90], "on": false, "group": "Bottle"}, {"code": "CE", "name": "Cerulean Blue", "rgb": [40, 120, 170], "on": false, "group": "Bottle"}, {"code": "BU", "name": "Burnt Umber", "rgb": [75, 50, 38], "on": false, "group": "Bottle"}, {"code": "RU", "name": "Raw Umber", "rgb": [100, 85, 65], "on": false, "group": "Bottle"}, {"code": "BS", "name": "Burnt Sienna", "rgb": [135, 65, 40], "on": false, "group": "Bottle"}, {"code": "RS", "name": "Raw Sienna", "rgb": [170, 110, 55], "on": false, "group": "Bottle"}, {"code": "YO", "name": "Yellow Ochre", "rgb": [195, 145, 60], "on": false, "group": "Bottle"}, {"code": "CY", "name": "Cadmium Yellow", "rgb": [240, 190, 40], "on": false, "group": "Bottle"}, {"code": "LY", "name": "Lemon Yellow", "rgb": [240, 225, 70], "on": false, "group": "Bottle"}, {"code": "CO", "name": "Cadmium Orange", "rgb": [230, 120, 40], "on": false, "group": "Bottle"}, {"code": "CR", "name": "Cadmium Red", "rgb": [190, 40, 40], "on": false, "group": "Bottle"}, {"code": "AC", "name": "Alizarin Crimson", "rgb": [130, 30, 45], "on": false, "group": "Bottle"}, {"code": "DP", "name": "Dioxazine Purple", "rgb": [60, 35, 90], "on": false, "group": "Bottle"}, {"code": "SG", "name": "Sap Green", "rgb": [70, 95, 45], "on": false, "group": "Bottle"}, {"code": "PH", "name": "Phthalo Green", "rgb": [20, 80, 70], "on": false, "group": "Bottle"}], "variants": true, "white": [244, 243, 238], "black": [28, 28, 30]};
+const DEFAULT_PAL = {"jars": [{"code": "1", "name": "Pure White", "rgb": [244, 243, 238], "on": true, "group": "Jars", "mix": "Titanium White, straight from the bottle."}, {"code": "2", "name": "Warm Cream", "rgb": [226, 216, 196], "on": true, "group": "Jars", "mix": "Titanium White + a tiny bit of Yellow Ochre + a whisper of Burnt Sienna."}, {"code": "3", "name": "Cool White Shadow", "rgb": [200, 198, 192], "on": true, "group": "Jars", "mix": "Titanium White + a speck of Ultramarine Blue + a speck of Mars Black."}, {"code": "4", "name": "Golden Tan", "rgb": [214, 170, 90], "on": true, "group": "Jars", "mix": "Yellow Ochre + Titanium White (+ a touch of Cadmium Yellow)."}, {"code": "5", "name": "Caramel", "rgb": [176, 128, 80], "on": true, "group": "Jars", "mix": "Burnt Sienna + Yellow Ochre + Titanium White."}, {"code": "6", "name": "Ginger Orange", "rgb": [205, 110, 50], "on": true, "group": "Jars", "mix": "Burnt Sienna + Cadmium Yellow (+ a touch of Cadmium Red). Lighten with Titanium White."}, {"code": "7", "name": "Warm Brown", "rgb": [107, 58, 34], "on": true, "group": "Jars", "mix": "Burnt Sienna + Burnt Umber, about equal."}, {"code": "8", "name": "Chocolate", "rgb": [74, 51, 34], "on": true, "group": "Jars", "mix": "Burnt Umber + a touch of Mars Black."}, {"code": "9", "name": "Taupe", "rgb": [139, 129, 115], "on": true, "group": "Jars", "mix": "Raw Umber + Titanium White + a touch of Mars Black."}, {"code": "10", "name": "Blue-Fawn Grey", "rgb": [130, 136, 144], "on": true, "group": "Jars", "mix": "Titanium White + Mars Black + a touch of Ultramarine Blue + a whisper of Burnt Sienna."}, {"code": "11", "name": "Mid Grey", "rgb": [110, 110, 112], "on": true, "group": "Jars", "mix": "Titanium White + Mars Black (+ a speck of Raw Umber)."}, {"code": "12", "name": "Warm Black", "rgb": [34, 30, 28], "on": true, "group": "Jars", "mix": "Mars Black + a touch of Burnt Umber."}, {"code": "13", "name": "Cool Black", "rgb": [25, 27, 34], "on": true, "group": "Jars", "mix": "Mars Black + a touch of Ultramarine Blue."}, {"code": "14", "name": "Nose/Tongue Pink", "rgb": [222, 140, 150], "on": true, "group": "Jars", "mix": "Titanium White + Cadmium Red + a touch of Yellow Ochre."}, {"code": "15", "name": "Amber Eye", "rgb": [120, 74, 40], "on": true, "group": "Jars", "mix": "Burnt Sienna + Yellow Ochre + a touch of Titanium White (add Cadmium Yellow for pale amber)."}, {"code": "16", "name": "Green Eye (olive)", "rgb": [120, 128, 70], "on": true, "group": "Jars", "mix": "Yellow Ochre + a touch of Ultramarine Blue + Titanium White."}, {"code": "17", "name": "Charcoal", "rgb": [70, 65, 62], "on": true, "group": "Jars", "mix": "Mars Black + a little Titanium White (about 3:1) + a touch of Raw Umber. (Suggested — edit to match your jar.)"}, {"code": "18", "name": "Dark Liver", "rgb": [61, 44, 31], "on": true, "group": "Jars", "mix": "Burnt Umber + a touch of Mars Black + a touch of Burnt Sienna. (Suggested — edit to match your jar.)"}, {"code": "19", "name": "Dark Grey", "rgb": [85, 83, 84], "on": true, "group": "Jars", "mix": "Mars Black + Titanium White, about 2:1. (Suggested — edit to match your jar.)"}, {"code": "20", "name": "Light Taupe", "rgb": [168, 160, 147], "on": true, "group": "Jars", "mix": "Titanium White + a little Raw Umber + a speck of Mars Black (same as 9W). (Suggested — edit to match your jar.)"}, {"code": "21", "name": "Pale Gold", "rgb": [224, 192, 126], "on": true, "group": "Jars", "mix": "Titanium White + Yellow Ochre, about 2:1, + a touch of Cadmium Yellow (same as 4W). (Suggested — edit to match your jar.)"}, {"code": "22", "name": "Deep Caramel", "rgb": [125, 95, 63], "on": true, "group": "Jars", "mix": "Burnt Sienna + Raw Umber + a little Yellow Ochre. (Suggested — edit to match your jar.)"}, {"code": "MB", "name": "Mars Black", "rgb": [28, 28, 30], "on": false, "group": "Bottle", "mix": "Straight from the bottle."}, {"code": "PG", "name": "Payne's Gray", "rgb": [55, 62, 74], "on": false, "group": "Bottle", "mix": "Straight from the bottle."}, {"code": "UB", "name": "Ultramarine Blue", "rgb": [40, 50, 120], "on": false, "group": "Bottle", "mix": "Straight from the bottle."}, {"code": "PB", "name": "Phthalo Blue", "rgb": [15, 40, 90], "on": false, "group": "Bottle", "mix": "Straight from the bottle."}, {"code": "CE", "name": "Cerulean Blue", "rgb": [40, 120, 170], "on": false, "group": "Bottle", "mix": "Straight from the bottle."}, {"code": "BU", "name": "Burnt Umber", "rgb": [75, 50, 38], "on": false, "group": "Bottle", "mix": "Straight from the bottle."}, {"code": "RU", "name": "Raw Umber", "rgb": [100, 85, 65], "on": false, "group": "Bottle", "mix": "Straight from the bottle."}, {"code": "BS", "name": "Burnt Sienna", "rgb": [135, 65, 40], "on": false, "group": "Bottle", "mix": "Straight from the bottle."}, {"code": "RS", "name": "Raw Sienna", "rgb": [170, 110, 55], "on": false, "group": "Bottle", "mix": "Straight from the bottle."}, {"code": "YO", "name": "Yellow Ochre", "rgb": [195, 145, 60], "on": false, "group": "Bottle", "mix": "Straight from the bottle."}, {"code": "CY", "name": "Cadmium Yellow", "rgb": [240, 190, 40], "on": false, "group": "Bottle", "mix": "Straight from the bottle."}, {"code": "LY", "name": "Lemon Yellow", "rgb": [240, 225, 70], "on": false, "group": "Bottle", "mix": "Straight from the bottle."}, {"code": "CO", "name": "Cadmium Orange", "rgb": [230, 120, 40], "on": false, "group": "Bottle", "mix": "Straight from the bottle."}, {"code": "CR", "name": "Cadmium Red", "rgb": [190, 40, 40], "on": false, "group": "Bottle", "mix": "Straight from the bottle."}, {"code": "AC", "name": "Alizarin Crimson", "rgb": [130, 30, 45], "on": false, "group": "Bottle", "mix": "Straight from the bottle."}, {"code": "DP", "name": "Dioxazine Purple", "rgb": [60, 35, 90], "on": false, "group": "Bottle", "mix": "Straight from the bottle."}, {"code": "SG", "name": "Sap Green", "rgb": [70, 95, 45], "on": false, "group": "Bottle", "mix": "Straight from the bottle."}, {"code": "PH", "name": "Phthalo Green", "rgb": [20, 80, 70], "on": false, "group": "Bottle", "mix": "Straight from the bottle."}], "variants": true, "white": [244, 243, 238], "black": [28, 28, 30], "ladderAuto": false, "palVersion": 2, "whiteName": "Titanium White"};
 const $ = id => document.getElementById(id);
 const tick = () => new Promise(r => setTimeout(r, 30));
 const clone = o => JSON.parse(JSON.stringify(o));
-function show(id){ for (const v of ['vHome','vNew','vEdit','vSheet','vPal']) $(v).hidden = v!==id; $('homeBtn').hidden = id==='vHome'; window.scrollTo(0,0); }
+function show(id){ if (id!=='vCheck') camStop(); for (const v of ['vHome','vNew','vEdit','vSheet','vPal','vCheck']) $(v).hidden = v!==id; $('homeBtn').hidden = id==='vHome'; window.scrollTo(0,0); }
 async function busy(txt, fn){ $('busyTxt').textContent=txt; $('busy').hidden=false; await tick(); try { return await fn(); } finally { $('busy').hidden=true; } }
 function download(name, blob){ const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href); a.remove();},2000); }
 const safeName = s => (s||'picture').replace(/[^\w\- ]+/g,'').trim() || 'picture';
@@ -268,22 +334,52 @@ const unhex = h => [1,3,5].map(i=>parseInt(h.substr(i,2),16));
 
 /* ---------------- palette ---------------- */
 let PCFG, PAL={}, ORDER=[];
-function loadPal(){ try { PCFG = JSON.parse(localStorage.getItem('pbn-studio-palette')); } catch(e){} if(!PCFG || !Array.isArray(PCFG.jars)) PCFG = clone(DEFAULT_PAL); PCFG.extra = PCFG.extra || {}; buildPal(); }
+function loadPal(){ try { PCFG = JSON.parse(localStorage.getItem('pbn-studio-palette')); } catch(e){} if(!PCFG || !Array.isArray(PCFG.jars)) PCFG = clone(DEFAULT_PAL); PCFG.extra = PCFG.extra || {}; if (upgradePal()) { try { localStorage.setItem('pbn-studio-palette', JSON.stringify(PCFG)); } catch(e){} } buildPal(); }
+/* Bring a palette saved on this device up to date with the built-in one without touching the user's own edits. */
+function upgradePal(){
+  if ((PCFG.palVersion||1) >= DEFAULT_PAL.palVersion) return false;
+  const have=new Set(PCFG.jars.map(j=>j.code));
+  for (const d of DEFAULT_PAL.jars){
+    const mine=PCFG.jars.find(j=>j.code===d.code);
+    if (!mine){ PCFG.jars.push(clone(d)); continue; }
+    if (!mine.mix && d.mix) mine.mix=d.mix;
+  }
+  for (const k of ['ladderAuto','whiteName','black']) if (PCFG[k]===undefined) PCFG[k]=clone(DEFAULT_PAL[k]);
+  PCFG.palVersion=DEFAULT_PAL.palVersion; return true;
+}
 function savePal(){ try { localStorage.setItem('pbn-studio-palette', JSON.stringify(PCFG)); } catch(e){} buildPal(); }
 function buildPal(){
   PAL={}; ORDER=[]; const groups={};
   const add=(code,name,rgb,auto,group)=>{ if(!code || PAL[code]) return; PAL[code]={name,rgb,auto,group}; (groups[group]=groups[group]||[]).push(code); };
-  for (const j of PCFG.jars) add(j.code,j.name,j.rgb,j.on,j.group||'Jars');
+  for (const j of PCFG.jars){ add(j.code,j.name,j.rgb,j.on,j.group||'Jars'); if (PAL[j.code]) PAL[j.code].mix = j.mix || ((j.group||'Jars')==='Jars' ? '' : 'Straight from the bottle.'); }
   if (PCFG.variants) for (const j of PCFG.jars){
-    const g=(j.group||'Jars')==='Jars'?'Jar mixes':'Bottle mixes';
-    add(j.code+'W', j.name+' + white', mixC(j.rgb,PCFG.white,2,1), j.on, g);
-    add(j.code+'B', j.name+' + black', mixC(j.rgb,PCFG.black,4,1), j.on, g);
+    const isJar=(j.group||'Jars')==='Jars', gw=isJar?'Jar + white':'Bottle + white', gb=isJar?'Jar + black':'Bottle + black';
+    for (const v of LADDER){
+      if (v.to==='white' && lab(...j.rgb)[0]>90) continue;   // white + white is pointless
+      if (v.to==='black' && lab(...j.rgb)[0]<14) continue;   // black + black is pointless
+      const code=j.code+v.suf; if (PAL[code]) continue;
+      add(code, `${j.name} ${v.label}`, mixC(j.rgb, v.to==='white'?PCFG.white:PCFG.black, v.c, v.o), j.on && (v.std || !!PCFG.ladderAuto), v.to==='white'?gw:gb);
+      PAL[code].mix=`${partsTxt(v.c)} ${jarRef(j)} + ${partsTxt(v.o)} ${v.to==='white'?whiteName():'Mars Black'}.`;
+      PAL[code].base=j.code; PAL[code].suf=v.suf;
+    }
   }
   for (const [c,v] of Object.entries(PCFG.extra)) add(c, v.name||c, v.rgb, false, 'Other');
-  for (const g of ['Jars','Jar mixes','Bottle','Bottle mixes','Other']) if (groups[g]) ORDER.push([g,groups[g]]);
+  for (const g of ['Jars','Jar + white','Jar + black','Bottle','Bottle + white','Bottle + black','Other']) if (groups[g]) ORDER.push([g,groups[g]]);
   for (const c in PAL) PAL[c].lab = lab(...PAL[c].rgb);
   $('codeList').innerHTML = Object.keys(PAL).map(k=>`<option value="${k}">${PAL[k].name}</option>`).join('');
 }
+/* The ladder of mixes made from every jar and bottle. c:o = parts of color : parts of white/black.
+   W and B keep their original meaning so existing pictures and sheets are unchanged. */
+const LADDER=[
+  {suf:'W',  to:'white', c:2, o:1, std:true, label:'+ white (2:1)',       desc:'2 parts color : 1 part white'},
+  {suf:'WW', to:'white', c:1, o:1, std:false,label:'+ more white (1:1)',  desc:'equal parts color and white'},
+  {suf:'WWW',to:'white', c:1, o:3, std:false,label:'+ lots of white (1:3)',desc:'1 part color : 3 parts white'},
+  {suf:'B',  to:'black', c:4, o:1, std:true, label:'+ black (4:1)',       desc:'4 parts color : 1 part black'},
+  {suf:'BB', to:'black', c:2, o:1, std:false,label:'+ more black (2:1)',  desc:'2 parts color : 1 part black'}];
+const partsTxt=n=>n===1?'1 part':`${n} parts`;
+const whiteName=()=>PCFG.whiteName||'Titanium White';
+const jarRef=j=>(j.group||'Jars')==='Jars'?`jar ${j.code} (${j.name})`:j.name;
+function mixOf(code, prj){ if (PAL[code] && PAL[code].mix) return PAL[code].mix; return ''; }
 function rgbOf(code, prj){ if (PAL[code]) return PAL[code].rgb; if (prj && prj.colors && prj.colors[code]) return prj.colors[code].rgb; return [200,200,200]; }
 function nameOf(code, prj){ if (PAL[code]) return PAL[code].name; if (prj && prj.colors && prj.colors[code]) return prj.colors[code].name; return 'Unknown color'; }
 function nearestCode(L,A,B,pool){ let best=null,bd=1e9; for (const c of pool){ const p=PAL[c].lab, d=(p[0]-L)**2+(p[1]-A)**2+(p[2]-B)**2; if(d<bd){bd=d;best=c;} } return best; }
@@ -611,13 +707,14 @@ function refreshSel(){
   $('selOrig').innerHTML = base!==code? `${cur.defaults?'Your default':'Started as'} <b>${base}</b> · <a href="#" id="revertA">Revert</a>` : (cur.defaults?'Your default color':'Starting color');
   const ra=$('revertA'); if (ra) ra.onclick=e=>{ e.preventDefault(); setCode(sel,base); };
   if (document.activeElement!==$('codeIn')) $('codeIn').value=code;
+  const mx=mixOf(code,cur); $('selMix').hidden=!mx; $('selMix').innerHTML=mx?'<b>How to mix:</b> ':''; if(mx) $('selMix').append(mx);
   $('chips').innerHTML=ORDER.map(([g,ks])=>`<div class="glabel">${g}</div><div class="chips">${ks.map(k=>`<button type="button" class="chip${k===code?' on':''}" data-k="${k}" title="${k} — ${PAL[k].name}" aria-label="${k} ${PAL[k].name}" style="background:${hex(PAL[k].rgb)}"></button>`).join('')}</div>`).join('');
 }
 function refreshKey(){
   const cnt={}; cur.codes.forEach(c=>cnt[c]=(cnt[c]||0)+1);
   const ks=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]);
   $('key').innerHTML=`<div class="small" style="margin-bottom:4px">${ks.length} colors · ${cur.codes.length} sections. Tap a color to highlight it.</div>`+ks.map(c=>`<button type="button" class="key-row${hiCode===c?' on':''}" data-c="${c}"><span class="sw" style="background:${hex(rgbOf(c,cur))};width:24px;height:24px"></span><span class="code">${c}</span><span class="nm"></span><span class="ct">${cnt[c]}</span></button>`).join('');
-  $('key').querySelectorAll('.key-row').forEach(b=>b.querySelector('.nm').textContent=nameOf(b.dataset.c,cur));
+  $('key').querySelectorAll('.key-row').forEach(b=>{ const nm=b.querySelector('.nm'); nm.textContent=nameOf(b.dataset.c,cur); const mx=mixOf(b.dataset.c,cur); if(mx){ const r=document.createElement('span'); r.className='rec'; r.textContent=mx; nm.append(r); } });
 }
 function changed(){ render(); refreshSel(); refreshKey(); persist(); }
 function setCode(i,code){ if(!(code in PAL) || cur.codes[i-1]===code) return; undo.push({t:'c',ch:[[i,cur.codes[i-1]]]}); cur.codes[i-1]=code; changed(); }
@@ -722,7 +819,8 @@ function makeSheet(p){
   }
   x.fillStyle='#faf7f0'; x.fillRect(0,H,W,keyH); x.textAlign='left'; x.textBaseline='alphabetic';
   x.fillStyle='#231f1c'; x.font=`700 ${34*s}px ${ff}`; x.fillText(`${p.name} · color key`,pad,H+pad+26*s);
-  x.fillStyle='#5f5952'; x.font=`${19*s}px ${ff}`; x.fillText(`${keys.length} colors${PCFG.variants?' · W = 2 color : 1 white · B = 4 color : 1 black':''}`,pad,H+pad+62*s);
+  x.fillStyle='#5f5952'; x.font=`${19*s}px ${ff}`; const sufs=LADDER.filter(v=>keys.some(k=>PAL[k]&&PAL[k].suf===v.suf)).map(v=>`${v.suf} = ${v.c} color : ${v.o} ${v.to}`);
+  x.fillText(`${keys.length} colors${sufs.length?' · '+sufs.join(' · '):''}`,pad,H+pad+62*s);
   const cw=(W-2*pad)/cols, y0=H+pad+90*s;
   keys.forEach((k,i)=>{ const cc=Math.floor(i/rows), rr=i%rows, xx=pad+cc*cw, yy=y0+rr*rowh;
     x.fillStyle=hex(rgbOf(k,p)); x.fillRect(xx,yy,38*s,38*s); x.strokeStyle='#5a564f'; x.lineWidth=2; x.strokeRect(xx,yy,38*s,38*s);
@@ -825,15 +923,17 @@ $('backupBtn').addEventListener('click',()=>busy('Packing up…',async()=>{ cons
 /* ---------------- palette editor ---------------- */
 function palRows(){
   $('varIn').checked=!!PCFG.variants;
-  $('palRows').innerHTML=PCFG.jars.map((j,i)=>`<div class="prow" data-i="${i}"><input type="color" value="${hex(j.rgb)}" aria-label="Color"><input type="text" value="" data-f="code" aria-label="Code"><input type="text" value="" data-f="name" aria-label="Name"><label style="text-align:center"><input type="checkbox" ${j.on?'checked':''} aria-label="Use in automatic coloring"></label><button type="button" title="Remove" aria-label="Remove">×</button></div>`).join('');
-  $('palRows').querySelectorAll('.prow').forEach((r,i)=>{ r.querySelector('[data-f=code]').value=PCFG.jars[i].code; r.querySelector('[data-f=name]').value=PCFG.jars[i].name; });
+  $('palRows').innerHTML=PCFG.jars.map((j,i)=>`<div class="prow" data-i="${i}"><input type="color" value="${hex(j.rgb)}" aria-label="Color"><input type="text" value="" data-f="code" aria-label="Code"><input type="text" value="" data-f="name" aria-label="Name"><label style="text-align:center"><input type="checkbox" ${j.on?'checked':''} aria-label="Use in automatic coloring"></label><button type="button" title="Remove" aria-label="Remove">×</button><input type="text" class="mixin" data-f="mix" aria-label="How to mix" placeholder="How to mix this color…"></div>`).join('');
+  $('palRows').querySelectorAll('.prow').forEach((r,i)=>{ const j=PCFG.jars[i]; r.classList.add('has-mix'); r.querySelector('[data-f=code]').value=j.code; r.querySelector('[data-f=name]').value=j.name; r.querySelector('[data-f=mix]').value=j.mix||''; });
+  $('ladAutoIn').checked=!!PCFG.ladderAuto;
 }
 $('palRows').addEventListener('input',e=>{ const r=e.target.closest('.prow'); if(!r) return; const j=PCFG.jars[+r.dataset.i];
-  if (e.target.type==='color') j.rgb=unhex(e.target.value); else if (e.target.dataset.f==='code'){ const v=e.target.value.trim().toUpperCase(); if(v) j.code=v; } else if (e.target.dataset.f==='name') j.name=e.target.value; else if (e.target.type==='checkbox') j.on=e.target.checked;
+  if (e.target.type==='color') j.rgb=unhex(e.target.value); else if (e.target.dataset.f==='code'){ const v=e.target.value.trim().toUpperCase(); if(v) j.code=v; } else if (e.target.dataset.f==='name') j.name=e.target.value; else if (e.target.dataset.f==='mix') j.mix=e.target.value; else if (e.target.type==='checkbox') j.on=e.target.checked;
   savePal(); $('palMsg').textContent='Saved.'; });
 $('palRows').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) return; const i=+b.closest('.prow').dataset.i; const j=PCFG.jars[i];
   PCFG.extra[j.code]={rgb:j.rgb,name:j.name}; PCFG.jars.splice(i,1); savePal(); palRows(); $('palMsg').textContent=`Removed ${j.code}. Pictures that use it keep the color.`; });
 $('varIn').addEventListener('change',e=>{ PCFG.variants=e.target.checked; savePal(); });
+$('ladAutoIn').addEventListener('change',e=>{ PCFG.ladderAuto=e.target.checked; savePal(); });
 $('addJarBtn').addEventListener('click',()=>{ let n=1; const codes=new Set(PCFG.jars.map(j=>j.code)); while(codes.has(String(n))) n++; PCFG.jars.push({code:String(n),name:'New color',rgb:[180,160,140],on:true,group:'Jars'}); savePal(); palRows(); });
 $('palExportBtn').addEventListener('click',()=>download('pbn-palette.json',new Blob([JSON.stringify({app:'pbn-studio',kind:'palette',version:1,palette:PCFG})],{type:'application/json'})));
 $('palImportIn').addEventListener('change',async e=>{ const f=e.target.files[0]; e.target.value=''; if(!f) return; try{ const o=JSON.parse(await f.text()); if(o.kind!=='palette') throw new Error('That isn’t a palette file.'); PCFG=o.palette; PCFG.extra=PCFG.extra||{}; savePal(); palRows(); $('palMsg').textContent='Palette imported.'; }catch(err){ $('palMsg').textContent=err.message; } });
@@ -843,9 +943,126 @@ $('palResetBtn').addEventListener('click',()=>{ if(!palResetArmed){ palResetArme
 /* ---------------- navigation ---------------- */
 let lastView='vHome';
 function goHome(){ $('title').textContent='Paint by Number Studio'; show('vHome'); listProjects(); }
-$('homeBtn').addEventListener('click',()=>{ if(!$('vPal').hidden && cur && lastView==='vEdit'){ show('vEdit'); $('title').textContent=cur.name; render(); refreshSel(); refreshKey(); return; } persist(true); goHome(); });
-$('palBtn').addEventListener('click',()=>{ lastView=$('vEdit').hidden?'vHome':'vEdit'; $('title').textContent='Palette'; palRows(); show('vPal'); });
-window.addEventListener('pagehide',()=>{ if(cur) persist(true); });
+$('homeBtn').addEventListener('click',()=>{ if((!$('vPal').hidden || !$('vCheck').hidden) && cur && lastView==='vEdit'){ show('vEdit'); $('title').textContent=cur.name; render(); refreshSel(); refreshKey(); return; } persist(true); goHome(); });
+$('palBtn').addEventListener('click',()=>{ if($('vCheck').hidden) lastView=$('vEdit').hidden?'vHome':'vEdit'; $('title').textContent='Palette'; palRows(); show('vPal'); });
+window.addEventListener('pagehide',()=>{ if(cur) persist(true); camStop(); });
+
+/* ---------------- camera color check ---------------- */
+const CAM={stream:null,timer:0,hold:false,ema:null,tgt:null};
+function openCheck(code){
+  if($('vCheck').hidden && $('vPal').hidden) lastView=$('vEdit').hidden?'vHome':'vEdit';
+  $('title').textContent='Check color'; show('vCheck');
+  if (code) { $('tgtIn').value=code; }
+  setTarget($('tgtIn').value);
+}
+function setTarget(v){
+  const code=(v||'').trim().toUpperCase(); const ok=!!PAL[code];
+  CAM.tgt=ok?code:null;
+  $('tgtSw').style.background=ok?hex(PAL[code].rgb):'transparent';
+  $('tgtName').textContent=ok?PAL[code].name:(code?'Not in your palette':'Pick a color to match');
+  const mx=ok?mixOf(code):''; $('tgtMix').hidden=!mx; $('tgtMix').innerHTML=mx?'<b>How to mix:</b> ':''; if(mx) $('tgtMix').append(mx);
+  $('cmpT').style.background=ok?hex(PAL[code].rgb):'#ddd'; $('cmpT').style.color=ok&&PAL[code].lab[0]<55?'#fff':'#222';
+  if (CAM.ema) showAdvice();
+}
+$('tgtIn').addEventListener('input',e=>setTarget(e.target.value));
+$('checkBtn').addEventListener('click',()=>openCheck(''));
+$('selCamBtn').addEventListener('click',()=>{ if(cur&&sel) openCheck(cur.codes[sel-1]); });
+async function camStart(){
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){ $('camMsg').textContent='This browser can’t use the camera. Open the app in Safari or Chrome over https.'; return; }
+  try{
+    CAM.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:960}},audio:false});
+  }catch(err){ $('camMsg').textContent=err&&err.name==='NotAllowedError'?'Camera permission was blocked. Allow the camera for this site in your browser settings, then try again.':'Couldn’t start the camera ('+(err&&err.name||'error')+').'; return; }
+  const v=$('camVid'); v.srcObject=CAM.stream; try{ await v.play(); }catch(e){}
+  CAM.hold=false; CAM.ema=null; $('camHoldBtn').textContent='Hold reading';
+  $('camStartBtn').disabled=true; $('camHoldBtn').disabled=false; $('camStopBtn').disabled=false; $('camMsg').textContent='';
+  clearInterval(CAM.timer); CAM.timer=setInterval(camTick,250);
+}
+function camStop(){
+  clearInterval(CAM.timer); CAM.timer=0;
+  if (CAM.stream){ CAM.stream.getTracks().forEach(t=>t.stop()); CAM.stream=null; }
+  const v=document.getElementById('camVid'); if (v) v.srcObject=null;
+  const a=document.getElementById('camStartBtn'); if (a){ a.disabled=false; $('camHoldBtn').disabled=true; $('camStopBtn').disabled=true; }
+}
+$('camStartBtn').addEventListener('click',camStart);
+$('camStopBtn').addEventListener('click',camStop);
+$('camHoldBtn').addEventListener('click',()=>{ CAM.hold=!CAM.hold; $('camHoldBtn').textContent=CAM.hold?'Resume':'Hold reading'; });
+document.addEventListener('visibilitychange',()=>{ if(document.hidden) camStop(); });
+const camCv=document.createElement('canvas'), camCx=camCv.getContext('2d',{willReadFrequently:true});
+function boxPixels(box,vw,vh,k){
+  const W=$('camWrap').getBoundingClientRect(), b=$(box).getBoundingClientRect();
+  const sc=Math.max(W.width/vw,W.height/vh), ox=(W.width-vw*sc)/2, oy=(W.height-vh*sc)/2;
+  const inset=0.2, bw=b.width*(1-2*inset), bh=b.height*(1-2*inset);
+  const x0=(b.left-W.left+b.width*inset-ox)/sc, y0=(b.top-W.top+b.height*inset-oy)/sc;
+  const sx=Math.max(0,Math.round(x0*k)), sy=Math.max(0,Math.round(y0*k)), sw=Math.max(2,Math.round(bw/sc*k)), sh=Math.max(2,Math.round(bh/sc*k));
+  return camCx.getImageData(sx,sy,Math.min(sw,camCv.width-sx),Math.min(sh,camCv.height-sy)).data;
+}
+// median of each channel, in linear light
+function medLin(d){
+  const n=d.length/4, ch=[[],[],[]]; let clip=0;
+  for (let i=0;i<d.length;i+=4){ ch[0].push(LIN[d[i]]); ch[1].push(LIN[d[i+1]]); ch[2].push(LIN[d[i+2]]); if(d[i]>250||d[i+1]>250||d[i+2]>250) clip++; }
+  const m=ch.map(a=>{ a.sort((p,q)=>p-q); return a[Math.floor(a.length/2)]; });
+  const lum=ch[1].slice(); const spread=lum[Math.floor(lum.length*0.9)]-lum[Math.floor(lum.length*0.1)];
+  return {m, clip:clip/n, spread};
+}
+function camTick(){
+  const v=$('camVid'); if (CAM.hold || !v.videoWidth) return;
+  const vw=v.videoWidth, vh=v.videoHeight, k=Math.min(1,480/Math.max(vw,vh));
+  camCv.width=Math.round(vw*k); camCv.height=Math.round(vh*k); camCx.drawImage(v,0,0,camCv.width,camCv.height);
+  const ref=medLin(boxPixels('boxRef',vw,vh,k)), pt=medLin(boxPixels('boxPaint',vw,vh,k));
+  const refY=ref.m[0]*0.2126+ref.m[1]*0.7152+ref.m[2]*0.0722;
+  let warn='';
+  if (refY<0.12) warn='The left box isn’t seeing white paper — or it’s too dark. Add light.';
+  else if (ref.clip>0.3) warn='Too much glare on the paper. Tilt the paper or move away from direct light.';
+  else if (ref.spread>0.25) warn='Fill the left box with plain white paper only.';
+  else if (pt.spread>0.3) warn='Fill the yellow box with paint only (no paper edges or shadow).';
+  $('camMsg').textContent=warn;
+  if (warn && !CAM.ema) return;
+  const wl=PCFG.white.map(c=>LIN[c]);
+  const cor=pt.m.map((c,i)=>Math.min(1,c*wl[i]/Math.max(1e-4,ref.m[i])));
+  const rgb=cor.map(c=>toS(c));
+  if (!CAM.ema) CAM.ema=rgb.slice(); else CAM.ema=CAM.ema.map((c,i)=>c+(rgb[i]-c)*0.35);
+  showAdvice();
+}
+const dE=(p,q)=>Math.sqrt((p[0]-q[0])**2+(p[1]-q[1])**2+(p[2]-q[2])**2);
+function adviceFor(cur, tgtCode){
+  const T=PAL[tgtCode].lab;
+  const want=(mixOf(tgtCode)||'').toLowerCase();
+  const paints=[{name:whiteName(),rgb:PCFG.white,pref:true},{name:'Mars Black',rgb:PCFG.black,pref:true}];
+  for (const j of PCFG.jars) if ((j.group||'Jars')!=='Jars' && !/mars black/i.test(j.name)) paints.push({name:j.name,rgb:j.rgb,pref:want.includes(j.name.toLowerCase())});
+  const AMTS=[[0.03,'a speck of'],[0.07,'a touch of'],[0.15,'a little'],[0.3,'a good amount of']];
+  const steps=[]; let c=cur.map(Math.round), d=dE(lab(...c),T);
+  for (let s=0;s<2 && d>3;s++){
+    let best=null;
+    for (const p of paints) for (const [t,w] of AMTS){
+      const m=mixC(c,p.rgb,1-t,t), dm=dE(lab(...m),T), score=dm+(p.pref?0:1.2);
+      if (!best || score<best.score) best={score,dm,m,txt:`Add ${w} ${p.name}`};
+    }
+    if (!best || d-best.dm<1.5) break;
+    steps.push(best.txt); c=best.m; d=best.dm;
+  }
+  return steps;
+}
+function describe(M,T){
+  const out=[], dL=M[0]-T[0], da=M[1]-T[1], db=M[2]-T[2];
+  const cM=Math.hypot(M[1],M[2]), cT=Math.hypot(T[1],T[2]);
+  if (dL>3) out.push('lighter'); else if (dL<-3) out.push('darker');
+  if (cT>6 || cM>6){ if (db>4) out.push('more yellow/warm'); else if (db<-4) out.push('more blue/cool'); if (da>4) out.push('more red/pink'); else if (da<-4) out.push('more green'); }
+  if (cM-cT>5) out.push('brighter'); else if (cT-cM>5) out.push('duller/greyer');
+  return out.length?`Your mix is ${out.join(', ')} than the target.`:'';
+}
+function showAdvice(){
+  const m=CAM.ema.map(v=>Math.max(0,Math.min(255,Math.round(v))));
+  $('cmpM').style.background=hex(m); const M=lab(...m); $('cmpM').style.color=M[0]<55?'#fff':'#222';
+  if (!CAM.tgt){ $('chkVerdict').textContent='Pick a target color to compare.'; $('chkSteps').innerHTML=''; $('chkDiff').textContent=''; $('chkMeter').style.width='0'; return; }
+  const T=PAL[CAM.tgt].lab, d=dE(M,T);
+  $('chkMeter').style.width=Math.max(0,Math.min(100,100-d*3.3))+'%';
+  $('chkVerdict').textContent= d<=3?'It’s a match!': d<=6?'Very close':d<=12?'Getting there':'Not close yet';
+  $('chkDiff').textContent= d<=3? 'Tiny differences are hard to see once it’s on the canvas.' : describe(M,T);
+  const steps= d<=3?[]:adviceFor(m,CAM.tgt);
+  $('chkSteps').innerHTML=''; for (const t of steps){ const li=document.createElement('li'); li.textContent=t+'.'; $('chkSteps').append(li); }
+  if (d>3 && !steps.length){ const li=document.createElement('li'); li.textContent='Adding one of your paints won’t get much closer. Mix a small fresh batch from the recipe and check again.'; $('chkSteps').append(li); }
+  else if (steps.length) { const li=document.createElement('li'); li.textContent='Stir well, then check again.'; $('chkSteps').append(li); }
+}
 
 loadPal(); goHome();
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(()=>{});
